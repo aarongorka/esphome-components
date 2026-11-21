@@ -261,8 +261,50 @@ display:
 
 Additionally, redraws write only character cells that differ from the previous frame. allowing **much faster refresh rates**. At 250ms `update_interval` and a fairly complex display lambda, it's still perfectly responsive on an esp32c3, allowing for an interactive UI (which was _not_ the case with the upstream driver).
 
+## Vape LED Display
 
-# BNO055 absolute position sensor
+A component for controlling LED displays from disposable vapes.
+
+![Vape LED display photo](./docs/vape_led_display_with_weather.jpeg)
+
+Here I've used 1k ohm resistors from each GPIO to the pads on the LED display for current limiting.
+
+These settings worked for the display I have, your mileage may vary depending on the exact model.
+
+```yaml
+display:
+  - platform: vape_led
+    id: my_vape_led
+    update_interval: 100ms
+
+    # GPIO for pad 1..6, in order from left to right.
+    pads: [0, 1, 3, 6, 7, 10]
+
+    # Optional: GPIO7 (pad 5) segments were dimmer, so give its row longer.
+    pad_slot_us: [1500, 1500, 1500, 1500, 2500, 1500]
+
+    # Segments are [anode, cathode] pad pairs. Pads are numbered from 1.
+    # Digits are listed leftmost first.
+    digits:
+      - { a: [2, 1], b: [3, 1], c: [4, 1], d: [5, 1], e: [6, 1], f: [1, 2], g: [3, 2] }
+      - { a: [4, 2], b: [5, 2], c: [6, 2], d: [1, 3], e: [2, 3], f: [4, 3], g: [5, 3] }
+
+    # A symbol is one pair, or a list of pairs. For a list, set_symbol_level()
+    # lights them in the order given here.
+    symbols:
+      percent: [1, 4]
+      lightning: [6, 3]
+      droplet: [[5, 4], [3, 4], [2, 4]]   # bottom, middle, top
+    lambda: !lambda |-
+        it.show_value(42);
+        it.set_symbol("lightning", true);
+        it.set_symbol_level("droplet", 3);
+```
+
+
+See also: https://aarongorka.com/blog/vape-led-display-with-esphome/
+
+## BNO055 absolute position sensor
 
 I think it all pretty much works, but be warned it hasn't seen much use as I haven't gotten back to this project yet.
 
@@ -331,3 +373,4 @@ binary_sensor:
     pin: GPIO7
     name: "BNO055 Interrupt"
     id: "my_bno055_interrupt"
+```
