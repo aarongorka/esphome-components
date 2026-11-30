@@ -13,6 +13,8 @@ CONF_SYMBOLS = "symbols"
 CONF_SLOT_US = "slot_us"
 CONF_PAD_SLOT_US = "pad_slot_us"
 CONF_AUTO_CLEAR_ENABLED = "auto_clear_enabled"
+CONF_SCAN_MODE = "scan_mode"
+CONF_FRAME_GAP_US = "frame_gap_us"
 
 MIN_PADS = 2
 MAX_PADS = 8
@@ -90,6 +92,13 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_SLOT_US): _SLOT_US,
             # Optional per-pad override (one value per pad). Applied after slot_us.
             cv.Optional(CONF_PAD_SLOT_US): cv.ensure_list(_SLOT_US),
+            # "auto" uses the hardware timer on chips that support it and the FreeRTOS
+            # task everywhere else. "task" forces the task scan.
+            cv.Optional(CONF_SCAN_MODE, default="auto"): cv.one_of(
+                "auto", "task", lower=True
+            ),
+            # Idle time between frames, in microseconds. Only used by the timer scan.
+            cv.Optional(CONF_FRAME_GAP_US): cv.int_range(min=0, max=20000),
             cv.Optional(CONF_LAMBDA): cv.lambda_,
             # Defaults to true if a lambda is configured, false otherwise.
             cv.Optional(CONF_AUTO_CLEAR_ENABLED): cv.boolean,
@@ -122,6 +131,11 @@ async def to_code(config):
     if CONF_PAD_SLOT_US in config:
         for pad, us in enumerate(config[CONF_PAD_SLOT_US], start=1):
             cg.add(var.set_row_us(pad, us))
+
+    cg.add(var.set_force_task(config[CONF_SCAN_MODE] == "task"))
+
+    if CONF_FRAME_GAP_US in config:
+        cg.add(var.set_frame_gap_us(config[CONF_FRAME_GAP_US]))
 
     if CONF_LAMBDA in config:
         writer = await cg.process_lambda(
