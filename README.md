@@ -301,6 +301,68 @@ display:
         it.set_symbol_level("droplet", 3);
 ```
 
+To figure out the combination, you can start with something like this:
+
+```yaml
+globals:
+  - id: scan_step
+    type: int
+    initial_value: '0'
+
+button:
+  - platform: template
+    name: "Scan next"
+    on_press:
+      - lambda: id(scan_step) = (id(scan_step) + 1) % 20;
+
+display:
+  - platform: vape_led
+    id: my_vape_led
+    # [...]
+    lambda: !lambda |-
+      const int n = 5;                          // pad count
+      const int step = id(scan_step) % (n * (n - 1));
+      const int a = step / (n - 1);             // 0-based anode
+      const int k = step % (n - 1);
+      const int c = (k < a) ? k : k + 1;        // 0-based cathode, skipping the anode
+      static int last = -1;
+      if (step != last) {
+        last = step;
+        ESP_LOGI("vape_scan", "step %d: anode %d, cathode %d", step, a + 1, c + 1);
+      }
+      it.set_segment(a + 1, c + 1, true);
+```
+
+For each test case, write down the segment that lights up and then uh... There's probably some way of deterministically figuring out the mappings, but I just fed it to an LLM and it figured out the rest.
+
+Another known working mapping:
+
+![An alternative LED display from a vape](./docs/led_display_alternative.jpeg)
+
+```yaml
+display:
+  - platform: vape_led
+    id: my_vape_led_2
+    # [...]
+    pads:
+      - 4
+      - 5
+      - number: GPIO2
+        ignore_strapping_warning: true
+      - 20
+      - 21
+
+    digits:
+      - { a: [3, 2], b: [2, 3], c: [3, 4], d: [2, 4], e: [2, 5], f: [3, 5], g: [4, 5] }  # digit 1
+      - { a: [2, 1], b: [1, 2], c: [3, 1], d: [1, 3], e: [4, 1], f: [1, 4], g: [1, 5] }  # digit 2
+
+    symbols:
+      hundred: [[4, 2], [4, 3]]    # the "1": lower half, then top half
+      battery: [5, 1]
+      droplet: [5, 2]
+      percent: [5, 3]
+
+```
 
 See also: https://aarongorka.com/blog/vape-led-display-with-esphome/
 
